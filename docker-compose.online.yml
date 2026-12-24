@@ -1,0 +1,53 @@
+services:
+  backend:
+    build: ./backend
+    image: vimaru-online-backend:1.0
+    restart: unless-stopped
+    environment:
+      PORT: 4000
+      JWT_SECRET: ${JWT_SECRET}
+    volumes:
+      - backend-data:/app/data
+
+  auth-service:
+    build: ./auth-service
+    image: vimaru-online-auth:1.0
+    restart: unless-stopped
+    environment:
+      PORT: 5000
+      JWT_SECRET: ${JWT_SECRET}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_BASE_URL: /backend/api
+        VITE_AUTH_BASE_URL: /auth/api
+    image: vimaru-online-frontend:1.0
+    restart: unless-stopped
+    depends_on:
+      - backend
+      - auth-service
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - frontend
+      - backend
+      - auth-service
+
+volumes:
+  backend-data:
+  caddy-data:
+  caddy-config:
